@@ -9,3 +9,7 @@ test-results/
 playwright-report/
 e2e/explore/*.png
 *.pyc
+e2e/blob-report/
+e2e/all-blob-reports/
+e2e/all-blob/
+e2e/.playwright-mcp/

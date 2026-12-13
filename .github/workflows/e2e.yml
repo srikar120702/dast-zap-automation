@@ -1,0 +1,82 @@
+# Functional e2e run (direct mode, no ZAP), split across 4 machines with sharding.
+# Each shard writes a BLOB report; the merge job combines them into ONE HTML report.
+name: e2e (sharded)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false                 # let every shard finish so the merged report is complete
+      matrix:
+        shardIndex: [1, 2, 3, 4]
+        shardTotal: [4]
+    services:
+      juice-shop:                      # a fresh, in-memory Juice Shop per shard
+        image: bkimminich/juice-shop:latest
+        ports: ["3000:3000"]
+    env:
+      CI: "true"
+      BASE_URL: http://localhost:3000
+      JS_USER: dast.tester@juice-sh.op # throw-away user in a throw-away container, created by auth.setup.ts
+      JS_PASS: CiPassw0rd!
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - name: wait for Juice Shop
+        run: timeout 120 bash -c 'until curl -sf http://localhost:3000 >/dev/null; do sleep 2; done'
+      - name: run shard
+        run: npx playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+      - name: upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.shardIndex }}
+          path: e2e/blob-report
+          retention-days: 1
+
+  merge-reports:
+    if: ${{ !cancelled() }}
+    needs: [test]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - name: download all blob reports
+        uses: actions/download-artifact@v4
+        with:
+          path: e2e/all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+      - name: merge into one HTML report
+        run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: html-report--attempt-${{ github.run_attempt }}
+          path: e2e/playwright-report
+          retention-days: 14

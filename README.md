@@ -41,7 +41,10 @@ profiles/full.yaml        Active, all modules, fail on Medium    (nightly)
 contexts/juiceshop.yaml   Target, scope, active-scan excludes, auth, modules
 scripts/register_user.py  Creates the scan user (Juice Shop data is in-memory)
 scripts/check_config.py   Dry-run: validate profile+context, print effective run
-e2e/                      Playwright suite (tagged by module) + exploration scripts
+e2e/                      Playwright suite: POM (pages/), typed API client (api/), fixtures/, tests/
+e2e/.claude, e2e/.mcp.json Playwright Test Agents (planner / generator / healer) for Claude Code
+.github/workflows/e2e.yml Sharded functional run (4 shards) + blob report merge
+docs/LEARNING.md          TypeScript / Playwright / POM / agents / sharding / blob-report guide
 reports/                  Output (git-ignored; mounted into the ZAP container)
 ```
 
@@ -84,11 +87,13 @@ echo $LASTEXITCODE
 | 2 | Config error (bad profile/context, missing env var, unknown module) |
 | 3 | Runtime error (ZAP unreachable, no traffic recorded, scan failed) |
 
-Run the e2e suite alone (through ZAP):
+Run the e2e suite alone. Without `ZAP_PROXY` it runs in **direct mode** against `http://localhost:3000`
+(for writing tests, the Playwright agents and CI). Set `ZAP_PROXY` to go through ZAP like `dast_scan.py` does:
 
 ```powershell
 cd e2e
-node node_modules/@playwright/test/cli.js test --grep "@catalog|@basket"
+npx playwright test                                   # direct mode, parallel
+$env:ZAP_PROXY="http://localhost:8080"; node node_modules/@playwright/test/cli.js test --grep "@catalog|@basket"
 ```
 
 > Use `node .../cli.js`, not `npx`, on Windows: `npx.cmd` goes through `cmd.exe`, which
@@ -140,7 +145,10 @@ Credentials are referenced by env-var name only; values live in the git-ignored 
 | catalog | `@catalog` | browse, search, product dialog + reviews, product API |
 | basket | `@basket` | add to basket, quantity via API, full checkout (address, delivery, card, order) |
 | feedback | `@feedback` | contact form + captcha, complaint, product review, feedback API |
-| smoke | `@smoke` | home page loads through ZAP |
+| smoke | `@smoke` | home page loads through ZAP (DAST mode only) |
+
+Structure: tests ask for page objects as fixtures (`fixtures/index.ts`), page objects live in `pages/`, a `setup`
+project (`tests/auth.setup.ts`) creates the scan user before every run. See [docs/LEARNING.md](docs/LEARNING.md).
 
 ## Sample result (quick profile)
 

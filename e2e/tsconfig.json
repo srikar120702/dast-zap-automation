@@ -1,0 +1,26 @@
+{
+  // Playwright transpiles .ts itself (no tsc build step needed to RUN tests).
+  // This file is for: 1) editor IntelliSense, 2) `npm run typecheck` (tsc --noEmit),
+  // 3) path aliases, which Playwright also honours at runtime.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,                        // noImplicitAny, strictNullChecks, ... all on
+    "noUncheckedIndexedAccess": true,      // arr[0] is T | undefined, forces a check
+    "noImplicitOverride": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@pages/*": ["./pages/*"],
+      "@api/*": ["./api/*"],
+      "@fixtures": ["./fixtures/index.ts"],
+      "@utils/*": ["./utils/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "playwright-report", "test-results", "blob-report"]
+}
